@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>OCR - Text Extractor</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial; background: #0a0a1a; color: white; padding: 20px; }
+        h1 { color: #00d4ff; text-align: center; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #aaa; margin-bottom: 30px; }
+        .container { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1100px; margin: 0 auto; }
+        .card { background: #16213e; padding: 25px; border-radius: 12px; border: 1px solid #00d4ff33; }
+        .card h2 { color: #00d4ff; margin-bottom: 20px; }
+        select, textarea { width: 100%; padding: 10px; margin: 8px 0; border-radius: 8px; border: 1px solid #00d4ff; background: #0a0a1a; color: white; font-size: 14px; }
+        textarea { height: 180px; resize: vertical; font-family: monospace; }
+        button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 8px; border: none; background: #00d4ff; color: black; font-weight: bold; cursor: pointer; font-size: 15px; }
+        button:hover { background: #00a3cc; }
+        button.green { background: #00cc66; color: black; }
+        button.green:hover { background: #00aa55; }
+        #dropZone { width: 100%; height: 180px; border: 2px dashed #00d4ff; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: #aaa; font-size: 16px; transition: all 0.3s; margin: 10px 0; }
+        #dropZone:hover, #dropZone.dragover { background: #0f3460; border-color: #00ff88; }
+        #imagePreview { width: 100%; border-radius: 10px; display: none; margin-top: 10px; border: 2px solid #00d4ff; }
+        #processedPreview { width: 100%; border-radius: 10px; display: none; margin-top: 10px; border: 2px solid #00ff88; }
+        #status { padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; min-height: 45px; background: #0f3460; text-align: center; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+        .stat-box { background: #0f3460; padding: 12px; border-radius: 10px; text-align: center; }
+        .stat-box .val { font-size: 22px; font-weight: bold; color: #00d4ff; }
+        .stat-box .lbl { font-size: 11px; color: #aaa; margin-top: 4px; }
+        .toggle { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+        .toggle input { width: auto; }
+        .toggle label { color: #aaa; font-size: 14px; }
+        #copyBtn { background: #0f3460; color: #00d4ff; border: 1px solid #00d4ff; }
+        #copyBtn:hover { background: #00d4ff; color: black; }
+        .section-title { color: #aaa; font-size: 13px; margin: 12px 0 4px; }
+        /* Accuracy meter */
+        .accuracy-box { background: #0f3460; border-radius: 10px; padding: 16px; margin: 12px 0; }
+        .accuracy-label { font-size: 13px; color: #aaa; margin-bottom: 6px; display: flex; justify-content: space-between; }
+        .bar-track { width: 100%; height: 14px; background: #1a2a4a; border-radius: 7px; overflow: hidden; margin: 4px 0 10px; }
+        .bar-fill { height: 100%; border-radius: 7px; transition: width 0.8s ease; }
+        .score-badge { display: inline-block; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: bold; margin-top: 6px; }
+        .tab-row { display: flex; gap: 8px; margin: 10px 0 4px; }
+        .tab { padding: 6px 14px; border-radius: 6px; border: 1px solid #00d4ff44; background: none; color: #aaa; cursor: pointer; font-size: 13px; width: auto; margin: 0; }
+        .tab.active { background: #00d4ff; color: black; border-color: #00d4ff; }
+    </style>
+</head>
+<body>
+    <h1>📝 OCR Text Extractor</h1>
+    <p class="subtitle">Extract and refine text from images in multiple languages</p>
+
+    <div class="container">
+
+        <div class="card">
+            <h2>📤 Upload Image</h2>
+            <div id="dropZone" onclick="document.getElementById('fileInput').click()">
+                <span style="font-size:36px">📁</span>
+                <span>Click or drag & drop image here</span>
+                <span style="font-size:12px; color:#666">JPG, PNG, BMP, TIFF</span>
+            </div>
+            <input type="file" id="fileInput" accept="image/*" style="display:none"
+                   onchange="handleFile(this.files[0])" />
+            <img id="imagePreview" src="" alt="Preview" />
+
+            <select id="langSelect">
+                <option value="English">🇬🇧 English</option>
+                <option value="Arabic">🇸🇦 Arabic</option>
+                <option value="Urdu">🇵🇰 Urdu</option>
+                <option value="French">🇫🇷 French</option>
+                <option value="German">🇩🇪 German</option>
+                <option value="Spanish">🇪🇸 Spanish</option>
+                <option value="Chinese Simplified">🇨🇳 Chinese Simplified</option>
+                <option value="Hindi">🇮🇳 Hindi</option>
+                <option value="Auto Detect">🌐 Auto Detect</option>
+            </select>
+
+            <div class="toggle">
+                <input type="checkbox" id="preprocessToggle" checked />
+                <label for="preprocessToggle">Enable preprocessing</label>
+            </div>
+
+            <button onclick="extractText()">🔍 Extract & Refine Text</button>
+            <div id="status">Upload an image to get started</div>
+
+            <p class="section-title">Preprocessed image:</p>
+            <img id="processedPreview" src="" alt="Processed" />
+        </div>
+
+        <div class="card">
+            <h2>📊 Results</h2>
+
+            <!-- Accuracy meter -->
+            <div class="accuracy-box" id="accuracyBox" style="display:none">
+                <div class="accuracy-label">
+                    <span>OCR Confidence</span>
+                    <span id="ocrConfVal">0%</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" id="ocrBar" style="width:0%; background:#00d4ff"></div>
+                </div>
+                <div class="accuracy-label">
+                    <span>Text Quality</span>
+                    <span id="qualityVal">0%</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" id="qualityBar" style="width:0%; background:#00cc66"></div>
+                </div>
+                <div class="accuracy-label">
+                    <span><strong>Overall Accuracy</strong></span>
+                    <span id="overallVal" style="font-weight:bold; font-size:16px">0%</span>
+                </div>
+                <div class="bar-track" style="height:18px">
+                    <div class="bar-fill" id="overallBar" style="width:0%"></div>
+                </div>
+                <span class="score-badge" id="qualityBadge">-</span>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="val" id="statWords">0</div>
+                    <div class="lbl">Words</div>
+                </div>
+                <div class="stat-box">
+                    <div class="val" id="statLines">0</div>
+                    <div class="lbl">Lines</div>
+                </div>
+                <div class="stat-box">
+                    <div class="val" id="statChars">0</div>
+                    <div class="lbl">Characters</div>
+                </div>
+                <div class="stat-box">
+                    <div class="val" id="statTime">0s</div>
+                    <div class="lbl">Processing time</div>
+                </div>
+                <div class="stat-box">
+                    <div class="val" id="statSize">-</div>
+                    <div class="lbl">Image size (px)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="val" id="statLang">-</div>
+                    <div class="lbl">Language</div>
+                </div>
+            </div>
+
+            <!-- Tab: Refined vs Raw -->
+            <div class="tab-row">
+                <button class="tab active" onclick="showTab('refined')">✅ Refined Text</button>
+                <button class="tab" onclick="showTab('raw')">📄 Raw Text</button>
+            </div>
+            <textarea id="outputText" placeholder="Extracted text will appear here..."></textarea>
+
+            <button id="copyBtn" onclick="copyText()">📋 Copy Text</button>
+            <button class="green" onclick="downloadText()">💾 Download .txt</button>
+            <button onclick="clearAll()" style="background:#ff4444; color:white;">🗑️ Clear</button>
+        </div>
+
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let refinedText  = '';
+        let rawText      = '';
+        let activeTab    = 'refined';
+
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+        });
+
+        function handleFile(file) {
+            if (!file) return;
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = e => {
+                document.getElementById('imagePreview').src           = e.target.result;
+                document.getElementById('imagePreview').style.display = 'block';
+                document.getElementById('status').textContent         = `✅ Loaded: ${file.name}`;
+                dropZone.innerHTML = `<span style="font-size:28px">✅</span><span>${file.name}</span>`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function extractText() {
+            if (!selectedFile) {
+                document.getElementById('status').textContent = '⚠️ Please upload an image first!';
+                return;
+            }
+            const language   = document.getElementById('langSelect').value;
+            const preprocess = document.getElementById('preprocessToggle').checked;
+            document.getElementById('status').textContent = '⏳ Extracting & refining text...';
+
+            const formData = new FormData();
+            formData.append('image',      selectedFile);
+            formData.append('language',   language);
+            formData.append('preprocess', preprocess);
+
+            try {
+                const res  = await fetch('/extract', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                if (data.success) {
+                    refinedText = data.text;
+                    rawText     = data.raw_text;
+                    const s     = data.stats;
+
+                    // Show refined by default
+                    showTab('refined');
+
+                    // Stats
+                    document.getElementById('statWords').textContent = s.word_count;
+                    document.getElementById('statLines').textContent = s.line_count;
+                    document.getElementById('statChars').textContent = s.char_count;
+                    document.getElementById('statTime').textContent  = s.processing_time + 's';
+                    document.getElementById('statSize').textContent  = s.image_width + '×' + s.image_height;
+                    document.getElementById('statLang').textContent  = s.language.toUpperCase().substring(0, 3);
+
+                    // Accuracy bars
+                    document.getElementById('accuracyBox').style.display = 'block';
+                    setBar('ocrBar',     'ocrConfVal',  s.ocr_confidence,  '#00d4ff');
+                    setBar('qualityBar', 'qualityVal',  s.text_quality,    '#00cc66');
+                    setBar('overallBar', 'overallVal',  s.overall_score,   getColor(s.overall_score));
+
+                    // Badge
+                    const badge = document.getElementById('qualityBadge');
+                    badge.textContent        = s.quality_label;
+                    badge.style.background   = getColor(s.overall_score);
+                    badge.style.color        = 'black';
+
+                    document.getElementById('status').textContent = '✅ Text extracted & refined!';
+
+                    if (data.preview) {
+                        document.getElementById('processedPreview').src           = data.preview;
+                        document.getElementById('processedPreview').style.display = 'block';
+                    }
+                } else {
+                    document.getElementById('status').textContent = data.message;
+                }
+            } catch (err) {
+                document.getElementById('status').textContent = '❌ Error connecting to server!';
+            }
+        }
+
+        function setBar(barId, valId, score, color) {
+            setTimeout(() => {
+                document.getElementById(barId).style.width      = score + '%';
+                document.getElementById(barId).style.background = color;
+                document.getElementById(valId).textContent      = score + '%';
+            }, 100);
+        }
+
+        function getColor(score) {
+            if (score >= 80) return '#00cc66';
+            if (score >= 60) return '#00d4ff';
+            if (score >= 40) return '#ffaa00';
+            return '#ff4444';
+        }
+
+        function showTab(tab) {
+            activeTab = tab;
+            document.getElementById('outputText').value = tab === 'refined' ? refinedText : rawText;
+            document.querySelectorAll('.tab').forEach((t, i) => {
+                t.classList.toggle('active', (i === 0 && tab === 'refined') || (i === 1 && tab === 'raw'));
+            });
+        }
+
+        function copyText() {
+            const text = document.getElementById('outputText').value;
+            if (!text) return;
+            navigator.clipboard.writeText(text);
+            document.getElementById('copyBtn').textContent = '✅ Copied!';
+            setTimeout(() => document.getElementById('copyBtn').textContent = '📋 Copy Text', 2000);
+        }
+
+        function downloadText() {
+            const text = document.getElementById('outputText').value;
+            if (!text) return;
+            const a    = document.createElement('a');
+            a.href     = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+            a.download = activeTab === 'refined' ? 'refined_text.txt' : 'raw_text.txt';
+            a.click();
+        }
+
+        function clearAll() {
+            selectedFile = null;
+            refinedText  = '';
+            rawText      = '';
+            ['imagePreview', 'processedPreview'].forEach(id =>
+                document.getElementById(id).style.display = 'none');
+            document.getElementById('outputText').value        = '';
+            document.getElementById('accuracyBox').style.display = 'none';
+            ['statWords','statLines','statChars'].forEach(id =>
+                document.getElementById(id).textContent = '0');
+            document.getElementById('statTime').textContent = '0s';
+            document.getElementById('statSize').textContent = '-';
+            document.getElementById('statLang').textContent = '-';
+            document.getElementById('status').textContent   = 'Upload an image to get started';
+            dropZone.innerHTML = `<span style="font-size:36px">📁</span>
+                <span>Click or drag & drop image here</span>
+                <span style="font-size:12px; color:#666">JPG, PNG, BMP, TIFF</span>`;
+        }
+    </script>
+</body>
+</html>
